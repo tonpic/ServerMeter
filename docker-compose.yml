@@ -1,0 +1,27 @@
+services:
+  ocr-meter-store:
+    build: .
+    image: ocr-meter-server-api:2.0.0
+    container_name: ocr-meter-store
+    restart: unless-stopped
+    ports:
+      - "3003:3005"
+    env_file:
+      - .env
+    environment:
+      - DAILY_GROUP_LIMIT_ENABLED=false
+      - TZ=Asia/Bangkok
+      - DB_HOST=timescaledb
+      - DB_PORT=5432
+      - BASE_PATH_PREFIX=/iot
+    volumes:
+      - ./images:/data/images
+    networks:
+      - innovation_net
+
+volumes:
+  ocr_images:
+
+networks:
+  innovation_net:
+    external: true

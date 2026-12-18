@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meter config</title>
+<style>
+  :root {
+    --bg: #fff8dc;
+    --surface: #ffffff;
+    --surface-hover: #fff3c4;
+    --border: #d9d9d9;
+    --text: #1f1f1f;
+    --text-muted: #6b6b6b;
+    --accent: #e9bf1f;
+    --accent-dim: #f7d547;
+    --electric: #d9a21b;
+    --water: #2f80c9;
+    --gas: #d0602f;
+    --danger: #c0392b;
+    --danger-dim: #fbe4e1;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: 16px;
+    font-weight: 500;
+    margin: 0;
+    letter-spacing: 0.01em;
+  }
+  header h1 span { color: var(--text-muted); font-weight: 400; }
+  #whoami { color: var(--text-muted); font-size: 13px; display: flex; align-items: center; gap: 12px; }
+  button {
+    font-family: var(--sans);
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 7px 14px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover { background: var(--surface-hover); border-color: var(--accent-dim); }
+  button.primary { background: var(--accent-dim); border-color: var(--accent); color: #1f1f1f; }
+  button.primary:hover { background: var(--accent); color: #1f1f1f; }
+  button.danger { color: #c0392b; }
+  button.danger:hover { background: var(--danger-dim); border-color: var(--danger); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  input, select {
+    font-family: var(--sans);
+    font-size: 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 8px 10px;
+    width: 100%;
+  }
+  input:focus, select:focus, button:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+  }
+  input[type=number] { font-family: var(--mono); }
+
+  /* login screen */
+  #login-screen {
+    max-width: 320px;
+    margin: 96px auto;
+    padding: 0 24px;
+  }
+  #login-screen h2 { font-size: 16px; font-weight: 500; margin: 0 0 20px; }
+  #login-screen .field { margin-bottom: 14px; }
+  #login-screen label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+  #login-error { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+  /* main layout */
+  #app { display: none; }
+  main {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: calc(100vh - 57px);
+  }
+  #list-pane {
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    overflow-y: auto;
+  }
+  #list-pane .pane-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  #list-pane .pane-head h2 { font-size: 13px; font-weight: 500; color: var(--text-muted); margin: 0; }
+  .type-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .type-tabs .tab {
+    flex: 1;
+    padding: 6px 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .type-tabs .tab.selected { background: var(--accent-dim); border-color: var(--accent); color: #1f1f1f; }
+  #search-box { margin-bottom: 12px; font-size: 13px; padding: 7px 10px; }
+  .meter-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 2px;
+  }
+  .meter-row:hover { background: var(--surface); }
+  .meter-row.active { background: var(--accent-dim); }
+  .meter-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .meter-row .mid { font-family: var(--mono); font-size: 13px; }
+  #list-empty { color: var(--text-muted); font-size: 13px; padding: 12px 10px; }
+
+  #detail-pane { padding: 24px 32px; max-width: 560px; }
+
+  /* test results — now inline inside the meter detail form, not a
+     separate page, so meter_id/date columns are dropped from the card
+     (the whole section is already scoped to one meter) and group_id is
+     shown instead */
+  #rr-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  #tr-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .section-divider { font-size: 13px; color: var(--text-muted); margin-bottom: 12px; }
+  .tr-empty { color: var(--text-muted); font-size: 13px; padding: 4px 0; }
+  .tr-card {
+    display: flex;
+    gap: 14px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  .tr-thumb {
+    width: 64px;
+    height: 64px;
+    border-radius: 6px;
+    background: var(--bg);
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .tr-thumb.tr-thumb-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 10px;
+    text-align: center;
+    cursor: default;
+  }
+  .tr-thumb-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    width: 64px;
+  }
+  .tr-thumb-log {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .tr-meta { flex: 1; min-width: 0; }
+  .tr-meta .tr-group { font-family: var(--mono); font-size: 13px; color: var(--text-muted); }
+  .tr-meta .tr-reading { font-family: var(--mono); font-size: 18px; margin-top: 2px; }
+  .tr-meta .tr-confidence { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .tr-badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    margin-top: 4px;
+  }
+  .tr-badge.ok { background: rgba(79,184,168,0.15); color: var(--accent); }
+  .tr-badge.err { background: rgba(217,113,79,0.15); color: var(--gas); }
+  .tr-badge.warn { background: rgba(232,179,57,0.15); color: var(--electric); }
+
+  /* click-to-enlarge lightbox */
+  .lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 8px; }
+
+  #detail-empty { color: var(--text-muted); padding: 24px 0; }
+  #detail-empty p { max-width: 360px; }
+
+  .detail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .detail-head h2 { font-family: var(--mono); font-size: 20px; font-weight: 500; margin: 0; }
+  .badge { font-size: 12px; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-muted); }
+  .badge.custom { border-color: var(--accent-dim); color: var(--accent); }
+  #detail-sub { color: var(--text-muted); font-size: 13px; margin-bottom: 24px; }
+  .sched-summary { font-size: 14px; margin: 6px 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+  .sched-summary b { font-weight: 600; }
+
+  fieldset { border: none; padding: 0; margin: 0 0 22px; }
+  legend { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; padding: 0; }
+  .mode-toggle { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mode-toggle button { flex: 1; min-width: 140px; }
+  .mode-toggle button.selected { background: var(--accent-dim); border-color: var(--accent); color: #1f1f1f; }
+
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .row3.daily-mode { grid-template-columns: repeat(2, 1fr); }
+  .row2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .field label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 5px; }
+
+  .date-block { border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+  .date-block-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .date-block-head span { font-size: 13px; }
+  .date-block.disabled { opacity: 0.4; }
+  .date-block.disabled input { pointer-events: none; }
+
+  .switch { position: relative; width: 34px; height: 20px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: var(--border); border-radius: 10px; cursor: pointer; transition: background 0.15s; }
+  .slider::before { content: ""; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px; background: var(--text); border-radius: 50%; transition: transform 0.15s; }
+  .switch input:checked + .slider { background: var(--accent-dim); }
+  .switch input:checked + .slider::before { transform: translateX(14px); background: var(--accent); }
+
+  .actions { display: flex; gap: 10px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  #save-msg { font-size: 13px; margin-left: auto; align-self: center; }
+  #save-msg.ok { color: var(--accent); }
+  #save-msg.err { color: var(--danger); }
+
+  .hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+  .static-box {
+    font-family: var(--mono);
+    font-size: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 8px 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  /* ---------- push issues panel (ข้อ 21/24) ---------- */
+  #push-issues-btn {
+    position: relative;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  #push-issues-btn .badge-count {
+    display: inline-block;
+    margin-left: 6px;
+    background: var(--danger, #d64545);
+    color: #fff;
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  #push-issues-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  #push-issues-overlay.open { display: flex; }
+
+  /* เปลี่ยนรหัสผ่าน (modal) */
+  #pw-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    z-index: 110; align-items: flex-start; justify-content: center; padding: 60px 20px;
+  }
+  #pw-overlay.open { display: flex; }
+  #newm-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    z-index: 110; align-items: flex-start; justify-content: center; padding: 60px 20px;
+  }
+  #newm-overlay.open { display: flex; }
+  #dlog-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    z-index: 110; align-items: flex-start; justify-content: center; padding: 60px 20px;
+  }
+  #dlog-overlay.open { display: flex; }
+  #dlog-panel {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; width: 100%; max-width: 860px; max-height: 80vh; overflow: auto; padding: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  #dlog-panel h2 { font-size: 16px; font-weight: 500; margin: 0 0 14px; }
+  #dlog-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #dlog-table th, #dlog-table td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  #dlog-table td.detail { font-size: 12px; color: var(--text-muted); word-break: break-word; }
+  #dlog-table td:nth-child(3), #dlog-table td:nth-child(4) { white-space: nowrap; }
+  .tr-del { margin-top: 6px; font-size: 12px; padding: 2px 10px; }
+  .meter-row .mid-wrap { display: flex; flex-direction: column; min-width: 0; }
+  .meter-row .mnote { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+  #f-note, #newm-note { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+  .note-hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  #newm-panel {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; width: 100%; max-width: 420px; padding: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  #newm-panel h2 { font-size: 16px; font-weight: 500; margin: 0 0 14px; }
+  #newm-panel label { display: block; font-size: 12px; color: var(--text-muted); margin: 10px 0 4px; }
+  #newm-msg { font-size: 13px; margin-top: 10px; min-height: 18px; color: #c0392b; }
+  #power-tabs { margin-top: -4px; }
+  .meter-row .pm { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+  #pw-panel {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; width: 100%; max-width: 380px; padding: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  #pw-panel h2 { font-size: 16px; font-weight: 500; margin: 0 0 14px; }
+  #pw-panel label { display: block; font-size: 12px; color: var(--text-muted); margin: 10px 0 4px; }
+  #pw-panel .pw-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  #pw-msg { font-size: 13px; margin-top: 10px; min-height: 18px; }
+  #pw-msg.err { color: #c0392b; }
+  #pw-msg.ok { color: var(--accent); }
+  #manage-users-btn { display: none; }
+  .powermode { font-size: 12px; color: var(--text-muted); margin: -4px 0 6px; }
+  .powermode b { color: var(--text); font-weight: 500; }
+  .hint.warn { color: #a86500; }
+  .hint.warn:empty { display: none; }
+  .time-row { display: flex; gap: 8px; margin-bottom: 6px; }
+  .time-row input { flex: 1; }
+  .time-row button { flex: 0 0 auto; }
+  #auto-refresh { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+  @media (max-width: 720px) { #auto-refresh-time { display: none; } }
+
+  /* token ของอุปกรณ์ */
+  .dt-issued { display: none; margin-bottom: 10px; }
+  .dt-issued.show { display: block; }
+  .dt-issued label { display: block; font-size: 12px; color: #a86500; margin-bottom: 4px; }
+  .dt-row { display: flex; gap: 8px; }
+  .dt-row input { flex: 1; font-family: var(--mono); font-size: 13px; }
+  #dt-revoke-btn { display: none; }
+  #dt-actions { display: none; }
+  #push-issues-panel {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    border-radius: 10px;
+    max-width: 900px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 20px;
+  }
+  #push-issues-panel .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .push-issue-row {
+    display: grid;
+    grid-template-columns: 110px 150px 130px 1fr;
+    gap: 10px;
+    align-items: start;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .push-issue-row { background: var(--bg); color: var(--text); }
+  .push-issue-row > div:first-child { font-family: var(--mono); font-weight: 600; }
+  .push-issue-row .status-failed_permanent { color: #c0392b; font-weight: 600; }
+  .push-issue-row .status-blocked_auth { color: #a86500; font-weight: 600; }
+  .push-issue-row .status-pending { color: var(--text-muted); }
+  .push-issue-row .not-matched { color: #c0392b; font-weight: 600; }
+
+  /* ---------- mobile back button (list <-> detail on phones) ----------
+     ซ่อนไว้เป็นค่าเริ่มต้นเสมอ (จอกว้าง) โชว์เฉพาะใน media query มือถือ
+     ด้านล่าง ปุ่มนี้อยู่ใน #detail-pane เอง เลยไม่ต้องกังวลเรื่องโชว์ผิด
+     จังหวะ เพราะ #detail-pane ทั้งก้อนถูกซ่อนไว้อยู่แล้วตอนยังไม่ได้เลือก
+     มิเตอร์บนจอมือถือ (ดู media query) */
+  #mobile-back-btn { display: none; margin-bottom: 16px; }
+  .mlabel { display: none; color: var(--text-muted); font-weight: 400; }
+
+  /* ---------- responsive: phones / narrow screens ----------
+     แก้ปัญหาหลัก 3 อย่างของเลย์เอาต์เดิมบนมือถือ:
+     1) main ใช้ grid 2 คอลัมน์ตายตัว (280px + 1fr) ไม่มี media query เลย
+        สักจุด — หน้าจอมือถือเลยถูกบีบจนอ่านไม่ออก
+     2) ฟอร์มใช้ grid 3/2 คอลัมน์ (.row3/.row2) และตาราง Push Issues ใช้
+        grid 4 คอลัมน์ตายตัว (.push-issue-row) ซึ่งแคบเกินจะกดบนจอเล็ก
+     3) input/select ใช้ font-size 14px ซึ่งต่ำกว่า 16px — Safari บน
+        iPhone จะซูมหน้าจอเองอัตโนมัติทุกครั้งที่แตะช่องกรอก น่ารำคาญมาก
+  */
+  @media (max-width: 720px) {
+    header { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+    #whoami { flex-wrap: wrap; gap: 8px; font-size: 12px; }
+
+    main { grid-template-columns: 1fr; min-height: calc(100vh - 96px); }
+    #list-pane, #detail-pane { display: block; }
+    #detail-pane { display: none; }
+    #config-view.mobile-detail-open #list-pane { display: none; }
+    #config-view.mobile-detail-open #detail-pane { display: block; }
+
+    #list-pane { padding: 14px; border-right: none; }
+    #detail-pane { padding: 16px; max-width: none; }
+
+    #mobile-back-btn { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* ฟอร์มที่เคยเรียง 3/2 คอลัมน์ ย้ายมาเรียงแนวตั้งทีละช่อง กดง่ายกว่า
+       มากบนจอแคบ ถึงจะเสียพื้นที่แนวตั้งไปบ้างก็ตาม */
+    .row3, .row3.daily-mode, .row2 { grid-template-columns: 1fr; gap: 10px; }
+
+    /* ตาราง Push Issues (4 คอลัมน์ตายตัว) พังบนจอมือถือแน่นอน — เรียง
+       เป็นการ์ดแนวตั้งแทน พร้อมป้ายกำกับสั้น ๆ หน้าแต่ละค่า */
+    .push-issue-row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+    .mlabel { display: inline; }
+
+    /* ป้องกัน Safari มือถือซูมเองตอนแตะช่องกรอก (ต้อง >= 16px) */
+    input, select { font-size: 16px; }
+
+    /* ปุ่ม/แถวมิเตอร์ ขยายพื้นที่แตะให้นิ้วกดง่ายขึ้น */
+    .meter-row { padding: 12px 10px; }
+    button { padding: 9px 14px; }
+
+    .tr-card { gap: 10px; padding: 10px; }
+
+    #push-issues-overlay { padding: 12px; align-items: stretch; }
+    #push-issues-panel { padding: 14px; max-height: 92vh; }
+  }
+
+  /* ---------- wide screens: ใช้พื้นที่ว่างด้านขวาที่เหลือจากฟอร์ม (ซึ่ง
+     ถูก max-width ไว้ที่ 560px) ให้เป็นประโยชน์ แทนที่จะปล่อยว่างเปล่า —
+     เอา "ผลลัพธ์จริงล่าสุด" + "ผลทดสอบล่าสุด" มาวางเป็นคอลัมน์ที่ 2 ข้างๆ
+     ฟอร์ม แทนที่จะให้ไหลต่อท้ายฟอร์มลงมาด้านล่างเหมือนจอแคบ/จอขนาดปกติ.
+     ตั้ง threshold ไว้ที่ 1200px เพราะต้องมีที่พอสำหรับ list-pane (280px)
+     + ฟอร์ม (560px) + คอลัมน์ผล (ขั้นต่ำ ~300px) + ช่องไฟ ถึงจะไม่อึดอัด */
+  @media (min-width: 1200px) {
+    #detail-pane { max-width: none; }
+    #detail-form {
+      display: flex !important; /* ทับ inline style="display:block" ที่ JS ตั้งตอนเลือกมิเตอร์ */
+      gap: 36px;
+      align-items: flex-start;
+    }
+    #detail-form-main { flex: 0 0 560px; max-width: 560px; }
+    #detail-form-side { flex: 1 1 320px; min-width: 300px; max-width: 480px; }
+    /* เดิม rr-section มีเส้นคั่น+ระยะห่างด้านบน เพราะมันเคยต่อท้ายฟอร์ม
+       ด้านล่างเสมอ — พอกลายเป็นหัวคอลัมน์ที่ 2 แล้ว ไม่ต้องมีเส้นคั่นเหนือ
+       มันอีกต่อไป (tr-section ที่ตามมายังมีเส้นคั่นจาก rr-section ตามปกติ) */
+    #detail-form-side #rr-section { margin-top: 0; padding-top: 0; border-top: none; }
+  }
+
+  /* ---------- โทนสีเหลือง-ขาว (ตามแบบหน้าเข้าสู่ระบบขององค์กร) ---------- */
+  body { background: var(--bg); }
+  header { background: #f7d547; border-bottom: none; }
+  header h1, header h1 span, #whoami { color: #1f1f1f; }
+  header button { background: #ffffff; border-color: #ffffff; }
+  header button:hover { background: #fff3c4; border-color: #fff3c4; }
+  button { border-radius: 999px; padding: 7px 16px; }
+  button.primary { background: linear-gradient(90deg, #f6cf3e, #f9e27a); border-color: #f2c94c; color: #1f1f1f; font-weight: 500; }
+  button.primary:hover { background: #f2c94c; color: #1f1f1f; }
+  input, select { background: #ffffff; border-color: #bdbdbd; border-radius: 999px; padding: 9px 16px; }
+  input:focus, select:focus, button:focus-visible { border-color: #e9bf1f; box-shadow: 0 0 0 3px rgba(247,213,71,0.45); }
+  .lightbox { background: rgba(0,0,0,0.85); }
+
+  #list-pane { background: #ffffff; }
+  .meter-row.active { background: #f7d547; color: #1f1f1f; }
+  .meter-row.active .pm { color: #1f1f1f; }
+  .type-tabs .tab { border-radius: 999px; }
+  .type-tabs .tab.selected, .mode-toggle button.selected { background: #f7d547; border-color: #e9bf1f; color: #1f1f1f; font-weight: 500; }
+  .tr-card { background: #ffffff; }
+  .tr-badge.ok { background: #e3f5ec; color: #1e7b4f; }
+  .tr-badge.err { background: #fbe4e1; color: #b03a2e; }
+  .tr-badge.warn { background: #fff1c7; color: #8a5a00; }
+  .badge { border-radius: 999px; }
+  #push-issues-btn { background: #ffffff; border-color: #ffffff; color: #1f1f1f; border-radius: 999px; }
+  #login-screen { max-width: 400px; margin: 72px auto; padding: 36px 32px; background: #ffffff; border-radius: 24px; box-shadow: 0 8px 30px rgba(180,140,0,0.18); border: 3px solid #f7d547; }
+  #login-screen h2 { text-align: center; font-size: 20px; font-weight: 600; }
+  #login-screen button { width: 100%; padding: 11px 16px; font-size: 15px; }
+
+  .badge.custom { background: #f7d547; border-color: #e9bf1f; color: #1f1f1f; font-weight: 500; }
+  #save-msg.ok, #pw-msg.ok { color: #1e7b4f; }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <h2>Meter config — เข้าสู่ระบบ</h2>
+  <div class="field">
+    <label for="li-user">Username</label>
+    <input id="li-user" type="text" autocomplete="username">
+  </div>
+  <div class="field">
+    <label for="li-pass">Password</label>
+    <input id="li-pass" type="password" autocomplete="current-password">
+  </div>
+  <button class="primary" id="login-btn" style="width:100%">เข้าสู่ระบบ</button>
+  <div id="login-error"></div>
+</div>
+
+<div id="app">
+  <header>
+    <h1>Meter config. <span>— ตารางถ่ายภาพ ESP32</span></h1>
+    <div id="whoami">
+      <span id="auto-refresh" title="อัปเดตรายการมิเตอร์ ผลลัพธ์ และ Push Issues อัตโนมัติทุก 15 วินาที"><span id="auto-refresh-time"></span></span>
+      <button id="push-issues-btn" type="button">⚠ Push Issues<span class="badge-count" id="push-issues-count" style="display:none"></span></button>
+      <button id="manage-users-btn" type="button">จัดการผู้ดูแล</button>
+      <button id="dlog-btn" type="button" style="display:none">บันทึกการลบ</button>
+      <span id="whoami-name"></span>
+      <button id="change-pw-btn" type="button">เปลี่ยนรหัสผ่าน</button>
+      <button id="logout-btn">ออกจากระบบ</button>
+    </div>
+  </header>
+
+  <div id="dlog-overlay">
+    <div id="dlog-panel">
+      <h2>บันทึกการลบ (100 รายการล่าสุด)</h2>
+      <div id="dlog-msg"></div>
+      <table id="dlog-table"><thead><tr><th>เวลา</th><th>ผู้ลบ</th><th>การกระทำ</th><th>มิเตอร์</th><th>รายละเอียด</th></tr></thead><tbody id="dlog-body"></tbody></table>
+      <div style="text-align:right;margin-top:12px"><button type="button" id="dlog-close">ปิด</button></div>
+    </div>
+  </div>
+
+  <div id="newm-overlay">
+    <div id="newm-panel">
+      <h2>เพิ่มมิเตอร์ใหม่</h2>
+      <label for="newm-id">รหัสมิเตอร์</label>
+      <input type="text" id="newm-id" placeholder="เช่น ELE-000003, WAT-000001, GAS-000002" autocomplete="off">
+      <label for="newm-note">บันทึกของมิเตอร์ (ไม่บังคับ)</label>
+      <textarea id="newm-note" maxlength="500" placeholder="เช่น อาคาร 9 ชั้น 2 ห้องควบคุมไฟฟ้า"></textarea>
+      <label>ประเภทเครื่อง</label>
+      <div class="mode-toggle" id="newm-power">
+        <button type="button" data-power="battery" class="selected">แบตเตอรี่ (Carbon)</button>
+        <button type="button" data-power="always_on">เปิดตลอด (AlwaysOn)</button>
+      </div>
+      <div class="hint">เพิ่มมิเตอร์แล้วออก token ให้ทีมอุปกรณ์ใส่ในเฟิร์มแวร์ได้ทันที — เมื่อเครื่องส่งรูปครั้งแรก ระบบจะใช้ประเภทที่เครื่องรายงานมา</div>
+      <div id="newm-msg"></div>
+      <div class="pw-actions">
+        <button type="button" id="newm-cancel">ยกเลิก</button>
+        <button type="button" class="primary" id="newm-save">เพิ่มมิเตอร์</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pw-overlay">
+    <div id="pw-panel">
+      <h2>เปลี่ยนรหัสผ่าน</h2>
+      <label for="pw-current">รหัสผ่านปัจจุบัน</label>
+      <input type="password" id="pw-current" autocomplete="current-password">
+      <label for="pw-new">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label>
+      <input type="password" id="pw-new" autocomplete="new-password">
+      <label for="pw-confirm">ยืนยันรหัสผ่านใหม่</label>
+      <input type="password" id="pw-confirm" autocomplete="new-password">
+      <div id="pw-msg"></div>
+      <div class="pw-actions">
+        <button type="button" id="pw-cancel">ยกเลิก</button>
+        <button type="button" class="primary" id="pw-save">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="push-issues-overlay">
+    <div id="push-issues-panel">
+      <div class="panel-head">
+        <h2>รายการที่ต้องตรวจสอบ (Push ไป CFO Platform)</h2>
+        <button type="button" id="push-issues-close">ปิด</button>
+      </div>
+      <div class="hint" style="margin-bottom:12px">
+        แสดงรายการที่ push ล้มเหลวแบบถาวร (ต้องแก้ไขเอง ระบบจะไม่ retry ให้อัตโนมัติ) หรือมิเตอร์ไม่ตรงกับทะเบียนฝั่ง CFO Platform (<code>meterMatched: false</code>)
+      </div>
+      <div id="push-issues-body"></div>
+    </div>
+  </div>
+
+  <main id="config-view">
+    <div id="list-pane">
+      <div class="pane-head">
+        <h2>มิเตอร์</h2>
+        <button id="new-btn" title="เพิ่มมิเตอร์ใหม่">+ ใหม่</button>
+      </div>
+      <div class="type-tabs" id="type-tabs">
+        <button type="button" class="tab selected" data-type="all">ทั้งหมด</button>
+        <button type="button" class="tab" data-type="E">ไฟฟ้า</button>
+        <button type="button" class="tab" data-type="W">น้ำ</button>
+        <button type="button" class="tab" data-type="G">แก๊ส</button>
+      </div>
+      <div class="type-tabs" id="power-tabs">
+        <button type="button" class="tab selected" data-power="all">ทุกเครื่อง</button>
+        <button type="button" class="tab" data-power="battery">แบตเตอรี่</button>
+        <button type="button" class="tab" data-power="always_on">เปิดตลอด</button>
+      </div>
+      <input type="text" id="search-box" placeholder="ค้นหา meter ID หรือบันทึก...">
+      <div id="list-body"></div>
+    </div>
+    <div id="detail-pane">
+      <button type="button" id="mobile-back-btn">&larr; กลับไปที่รายการมิเตอร์</button>
+      <div id="detail-empty">
+        <p>เลือกมิเตอร์จากรายการด้านซ้าย หรือกด "+ ใหม่" เพื่อตั้งค่ามิเตอร์ที่ยังไม่เคยตั้งค่ามาก่อน</p>
+      </div>
+      <div id="detail-form" style="display:none">
+        <div id="detail-form-main">
+        <div class="detail-head">
+          <h2 id="d-meter-id"></h2>
+          <span class="badge" id="d-badge"></span>
+        </div>
+        <div id="d-powermode" class="powermode"></div>
+        <div id="d-schedule" class="sched-summary"></div>
+        <div id="detail-sub"></div>
+
+        <fieldset>
+          <legend>บันทึกของมิเตอร์</legend>
+          <textarea id="f-note" maxlength="500" placeholder="เช่น อาคาร 9 ชั้น 2 ห้องควบคุมไฟฟ้า / ผู้ติดต่อ / ข้อสังเกตการติดตั้ง"></textarea>
+          <div class="note-hint">บันทึกพร้อมปุ่ม "บันทึก" ด้านล่าง ไม่เกิน 500 ตัวอักษร ไม่ส่งไปที่อุปกรณ์ และปุ่มรีเซ็ตตารางเวลาไม่ล้างบันทึกนี้</div>
+        </fieldset>
+
+        <fieldset>
+          <legend>โหมดตารางเวลา</legend>
+          <div class="mode-toggle">
+            <button type="button" id="mode-0">ถ่ายทุกวัน (Daily)</button>
+            <button type="button" id="mode-1">ถ่ายวันที่กำหนด (Fix date)</button>
+            <button type="button" id="mode-2" class="aon-only">ทุก N นาที</button>
+            <button type="button" id="mode-3" class="aon-only">ตามรายการเวลา</button>
+          </div>
+        </fieldset>
+
+        <fieldset id="interval-fieldset" style="display:none">
+          <legend>ถ่ายทุก ๆ</legend>
+          <div class="field">
+            <select id="f-interval"></select>
+          </div>
+          <div class="hint">นับจากเที่ยงคืน เช่น ทุก 180 นาที ถ่ายที่ 00:00, 03:00, 06:00 … 21:00 ทุกวัน</div>
+          <div class="hint warn" id="interval-warn"></div>
+        </fieldset>
+
+        <fieldset id="times-fieldset" style="display:none">
+          <legend>เวลาถ่าย (สูงสุด 8 เวลา)</legend>
+          <div id="times-list"></div>
+          <button type="button" id="times-add">+ เพิ่มเวลา</button>
+        </fieldset>
+
+        <fieldset>
+          <legend>รอบเวลาหลัก</legend>
+          <div class="date-block" id="date1-block">
+            <div class="row3" id="d1-row">
+              <div class="field" id="d1-day-field">
+                <label>วัน (1-28)</label>
+                <select id="d1-day"></select>
+              </div>
+              <div class="field">
+                <label>ชั่วโมง</label>
+                <select id="d1-hour"></select>
+              </div>
+              <div class="field">
+                <label>นาที</label>
+                <select id="d1-minute"></select>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="second-round-fieldset">
+          <legend>
+            <label class="switch" style="display:inline-flex;align-items:center;gap:8px;width:auto">
+              <span style="font-size:13px;color:var(--text)">รอบเวลาที่สอง (ถ้ามี)</span>
+            </label>
+          </legend>
+          <div class="date-block-head" style="margin-top:-6px">
+            <span></span>
+            <label class="switch">
+              <input type="checkbox" id="d2-enable">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="date-block disabled" id="date2-block">
+            <div class="row3" id="d2-row">
+              <div class="field" id="d2-day-field">
+                <label>วัน (1-28)</label>
+                <select id="d2-day"></select>
+              </div>
+              <div class="field">
+                <label>ชั่วโมง</label>
+                <select id="d2-hour"></select>
+              </div>
+              <div class="field">
+                <label>นาที</label>
+                <select id="d2-minute"></select>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>การถ่ายภาพ</legend>
+          <div class="row2">
+            <div class="field">
+              <label>จำนวนภาพต่อรอบ</label>
+              <div class="static-box" id="f-photo-count">3</div>
+              <div class="hint">ตอนนี้ fix ไว้ที่ 3 ภาพเสมอ ปรับไม่ได้</div>
+            </div>
+            <div class="field">
+              <label>ระยะห่างระหว่างภาพ (วินาที)</label>
+              <select id="f-photo-delay"></select>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="actions">
+          <button class="primary" id="save-btn">บันทึก</button>
+          <button class="danger" id="reset-btn">รีเซ็ตเป็นค่า default</button>
+          <button class="danger" id="clear-readings-btn" type="button">ล้างค่าที่อ่านได้ทั้งหมด</button>
+          <button class="danger" id="delete-meter-btn" type="button">ลบมิเตอร์</button>
+          <span id="save-msg"></span>
+        </div>
+
+        <fieldset>
+          <legend>CFO Platform API Key</legend>
+          <div class="field">
+            <label>สถานะ</label>
+            <div class="static-box" id="f-api-key-status">-</div>
+            <div class="hint">ระบบไม่แสดงค่ากุญแจเดิมซ้ำอีก (เหมือนฝั่ง CFO Platform เอง) — ใส่ค่าใหม่ด้านล่างเพื่อตั้ง/เปลี่ยนกุญแจเท่านั้น</div>
+          </div>
+          <div class="field">
+            <label>ใส่ API key ใหม่ (จะแทนที่ของเดิมทันที)</label>
+            <input type="password" id="f-api-key-input" placeholder="วาง API key ที่ได้รับจาก CFO Platform" autocomplete="off">
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" id="api-key-save-btn">บันทึก API Key</button>
+            <span id="api-key-msg"></span>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Token ของอุปกรณ์ (ESP32)</legend>
+          <div class="field">
+            <label>สถานะ</label>
+            <div class="static-box" id="f-dt-status">-</div>
+            <div class="hint">token นี้ใช้ได้เฉพาะมิเตอร์นี้ — อุปกรณ์อัปโหลดภาพหรือขอตารางเวลาของมิเตอร์อื่นไม่ได้ ระบบเก็บเฉพาะค่าแฮช จึงแสดง token ได้ครั้งเดียวตอนออก</div>
+          </div>
+          <div id="dt-issued" class="dt-issued">
+            <label>token ใหม่ (คัดลอกไปตั้งค่าในอุปกรณ์ตอนนี้ — ปิดหน้านี้แล้วจะดูอีกไม่ได้)</label>
+            <div class="dt-row">
+              <input type="text" id="dt-token" readonly>
+              <button type="button" id="dt-copy-btn">คัดลอก</button>
+            </div>
+          </div>
+          <div class="hint" id="dt-super-only">ออกหรือเพิกถอน token ได้เฉพาะ super admin</div>
+          <div class="actions" id="dt-actions">
+            <button type="button" class="primary" id="dt-issue-btn">ออก token</button>
+            <button type="button" class="danger" id="dt-revoke-btn">เพิกถอน</button>
+            <span id="dt-msg"></span>
+          </div>
+        </fieldset>
+        </div><!-- /#detail-form-main -->
+
+        <div id="detail-form-side">
+        <div id="rr-section">
+          <div class="section-divider">ผลลัพธ์จริงล่าสุด (ตามตารางเวลาปกติ)</div>
+          <div id="rr-empty" class="tr-empty">ยังไม่มีผลลัพธ์จริงสำหรับมิเตอร์นี้</div>
+          <div id="rr-list"></div>
+        </div>
+
+        <div id="tr-section">
+          <div class="section-divider">ผลทดสอบล่าสุด</div>
+          <div id="tr-empty" class="tr-empty">ยังไม่มีผลทดสอบสำหรับมิเตอร์นี้</div>
+          <div id="tr-list"></div>
+        </div>
+        </div><!-- /#detail-form-side -->
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="lightbox" class="lightbox">
+  <img id="lightbox-img" src="">
+</div>
+
+<script>
+(function () {
+  const TOKEN_KEY = "meter_config_token";
+  const USER_KEY = "meter_config_username";
+  let scheduleMode = 1;
+  let currentMeterId = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function token() { return localStorage.getItem(TOKEN_KEY); }
+  function authHeaders() { return { "Authorization": "Bearer " + token() }; }
+
+  async function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({}, authHeaders(), opts.headers || {});
+    const res = await fetch(path, opts);
+    if (res.status === 401) {
+      localStorage.removeItem(TOKEN_KEY);
+      showLogin();
+      throw new Error("unauthorized");
+    }
+    return res;
+  }
+
+  // ---------- auth ----------
+  function showLogin() {
+    $("login-screen").style.display = "block";
+    $("app").style.display = "none";
+  }
+  function showApp() {
+    $("login-screen").style.display = "none";
+    $("app").style.display = "block";
+    $("whoami-name").textContent = localStorage.getItem(USER_KEY) || "";
+    loadList();
+    loadPushIssuesCount();
+    loadMe();
+  }
+
+  // ---------- บัญชีที่ login อยู่ / ปุ่มเฉพาะ super admin ----------
+  // การซ่อนปุ่มเป็นแค่เรื่องหน้าตา — สิทธิ์จริงตรวจที่เซิร์ฟเวอร์ทุก API
+  // ปุ่มออก/เพิกถอน token แสดงเฉพาะ super admin (สิทธิ์จริงตรวจที่เซิร์ฟเวอร์)
+  let isSuperAdmin = false;
+  function applyDeviceTokenRole() {
+    $("dt-actions").style.display = isSuperAdmin ? "flex" : "none";
+    $("dt-super-only").style.display = isSuperAdmin ? "none" : "block";
+  }
+
+  async function loadMe() {
+    $("manage-users-btn").style.display = "none";
+    try {
+      const res = await api("../me");
+      if (!res.ok) return;
+      const me = await res.json();
+      isSuperAdmin = !!me.is_super_admin;
+      if (isSuperAdmin) $("manage-users-btn").style.display = "inline-block";
+      $("dlog-btn").style.display = isSuperAdmin ? "inline-block" : "none";
+      applyDeviceTokenRole();
+    } catch (e) { /* handled in api() */ }
+  }
+
+  $("manage-users-btn").addEventListener("click", () => { window.location.href = "users-ui"; });
+
+  // ---------- เปลี่ยนรหัสผ่านของตัวเอง ----------
+  function pwMsg(text, cls) { const m = $("pw-msg"); m.textContent = text; m.className = cls || ""; }
+  function closePw() {
+    $("pw-overlay").classList.remove("open");
+    ["pw-current", "pw-new", "pw-confirm"].forEach((id) => { $(id).value = ""; });
+    pwMsg("");
+  }
+  $("change-pw-btn").addEventListener("click", () => { closePw(); $("pw-overlay").classList.add("open"); $("pw-current").focus(); });
+  $("pw-cancel").addEventListener("click", closePw);
+  $("pw-overlay").addEventListener("click", (e) => { if (e.target === $("pw-overlay")) closePw(); });
+  $("pw-save").addEventListener("click", async () => {
+    const current = $("pw-current").value, next = $("pw-new").value, confirm = $("pw-confirm").value;
+    if (!current || !next) return pwMsg("กรอกข้อมูลให้ครบ", "err");
+    if (next.length < 8) return pwMsg("รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร", "err");
+    if (next !== confirm) return pwMsg("ยืนยันรหัสผ่านใหม่ไม่ตรงกัน", "err");
+    if (next === current) return pwMsg("รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม", "err");
+    try {
+      const res = await api("../me/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password: current, new_password: next }),
+      });
+      if (res.status === 204) {
+        ["pw-current", "pw-new", "pw-confirm"].forEach((id) => { $(id).value = ""; });
+        pwMsg("เปลี่ยนรหัสผ่านแล้ว", "ok");
+        setTimeout(closePw, 1200);
+      } else if (res.status === 400) {
+        const d = await res.json().catch(() => ({}));
+        pwMsg(d.detail === "Current password is incorrect" ? "รหัสผ่านปัจจุบันไม่ถูกต้อง" : "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม", "err");
+      } else {
+        pwMsg("เปลี่ยนรหัสผ่านไม่สำเร็จ (" + res.status + ")", "err");
+      }
+    } catch (e) { /* handled in api() */ }
+  });
+
+  // ---------- push issues (ข้อ 21/24) ----------
+  function pushStatusLabel(status) {
+    if (status === "failed_permanent") return "ล้มเหลวถาวร (ต้องแก้ไขเอง)";
+    if (status === "blocked_auth") return "API key ใช้ไม่ได้ (401/403) — ใส่ key ใหม่ หรือกดตรวจอุปกรณ์";
+    if (status === "failed_retryable") return "กำลัง retry อยู่";
+    if (status === "pending") return "ส่งแล้ว รอตรวจสอบ";
+    if (status === "not_pushed") return "ยังไม่ได้ส่ง";
+    if (status === "skipped_before_key") return "ไม่ส่ง (ถ่ายก่อนตั้งค่า API Key)";
+    return status;
+  }
+
+  async function loadPushIssuesCount() {
+    try {
+      const res = await api("meters/push-issues?limit=500");
+      const issues = await res.json();
+      const badge = $("push-issues-count");
+      if (issues.length > 0) {
+        badge.textContent = issues.length;
+        badge.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+      }
+    } catch (e) { /* handled in api() */ }
+  }
+
+  async function loadPushIssuesPanel() {
+    const body = $("push-issues-body");
+    body.textContent = "กำลังโหลด...";
+    try {
+      const res = await api("meters/push-issues?limit=500");
+      const issues = await res.json();
+      if (issues.length === 0) {
+        body.innerHTML = '<div class="tr-empty">ไม่มีรายการที่ต้องตรวจสอบตอนนี้</div>';
+        return;
+      }
+      body.innerHTML = issues.map((it) => {
+        const when = it.capture_date + " " + it.capture_time;
+        const statusClass = "status-" + it.push_status;
+        const matchedPart = it.push_meter_matched === false
+          ? '<div class="not-matched">meterMatched: false — มิเตอร์นี้ไม่มีในทะเบียน CFO Platform</div>'
+          : "";
+        // push_last_response — confirmed consolidation (ยุบ push_last_error/
+        // push_response_id/push_cfo_status เดิม 3 คอลัมน์ ลง JSON เดียว) —
+        // เป็น JSON string ดิบจาก backend เสมอ (asyncpg คืนค่า JSONB แบบนี้
+        // ไม่เคย auto-parse — verified) ต้อง parse เองที่นี่ ถ้า parse ไม่ได้
+        // หรือไม่มี .error เลย (เช่น แถวที่สำเร็จแล้ว มีแค่ response_id/
+        // cfo_status) ก็ไม่ต้องโชว้อะไรตรงนี้ — ไม่ใช่ error ที่ต้องเตือน
+        let errPart = "";
+        if (it.push_last_response) {
+          try {
+            const resp = JSON.parse(it.push_last_response);
+            if (resp && resp.error) errPart = '<div>' + resp.error + '</div>';
+          } catch (e) { /* malformed/legacy value — ไม่ต้องแสดงอะไร ไม่ใช่จุดวิกฤต */ }
+        }
+        // mlabel — ป้ายกำกับสั้น ๆ ที่โชว์เฉพาะตอนจอแคบ (ดู .mlabel ใน
+        // media query) เพราะพอตาราง 4 คอลัมน์ยุบเป็นเรียงแนวตั้งบนมือถือ
+        // ตำแหน่งคอลัมน์เดิมที่เคยบอกความหมายอยู่ในตัว (ซ้ายสุด=มิเตอร์,
+        // ถัดไป=เวลา, ...) จะหายไป ต้องมีป้ายกำกับกำกับไว้แทน
+        return (
+          '<div class="push-issue-row">' +
+          '<div><span class="mlabel">มิเตอร์: </span>' + it.meter_id + (it.is_test ? ' <span class="hint">(ทดสอบ)</span>' : '') + '</div>' +
+          '<div><span class="mlabel">เวลา: </span>' + when + '</div>' +
+          '<div class="' + statusClass + '"><span class="mlabel">สถานะ: </span>' + pushStatusLabel(it.push_status) + '</div>' +
+          '<div>' + matchedPart + errPart + '</div>' +
+          '</div>'
+        );
+      }).join("");
+    } catch (e) { /* handled in api() */ }
+  }
+
+  $("push-issues-btn").addEventListener("click", () => {
+    $("push-issues-overlay").classList.add("open");
+    loadPushIssuesPanel();
+  });
+  $("push-issues-close").addEventListener("click", () => {
+    $("push-issues-overlay").classList.remove("open");
+  });
+  $("push-issues-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "push-issues-overlay") $("push-issues-overlay").classList.remove("open");
+  });
+
+  $("login-btn").addEventListener("click", async () => {
+    const username = $("li-user").value.trim();
+    const password = $("li-pass").value;
+    $("login-error").textContent = "";
+    if (!username || !password) {
+      $("login-error").textContent = "กรอก username และ password ให้ครบ";
+      return;
+    }
+    try {
+      // relative to /admin/device-config-ui -> "../login" = "/login"
+      const res = await fetch("../login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) {
+        $("login-error").textContent = "เข้าสู่ระบบไม่สำเร็จ — เช็ค username/password";
+        return;
+      }
+      const data = await res.json();
+      localStorage.setItem(TOKEN_KEY, data.access_token);
+      localStorage.setItem(USER_KEY, username);
+      showApp();
+    } catch (e) {
+      $("login-error").textContent = "เชื่อมต่อ server ไม่ได้";
+    }
+  });
+
+  $("li-pass").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("login-btn").click();
+  });
+
+  $("logout-btn").addEventListener("click", () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    showLogin();
+  });
+
+  // ---------- list ----------
+  function dotColor(meterId) {
+    const c = (meterId || "").charAt(0).toUpperCase();
+    if (c === "E") return "var(--electric)";
+    if (c === "W") return "var(--water)";
+    if (c === "G") return "var(--gas)";
+    return "var(--text-muted)";
+  }
+
+  let allConfigs = [];
+  let activeType = "all";
+  let activePower = "all";   // ไม่ทราบประเภท (ยังไม่เคยส่งรูป) นับเป็นแบตเตอรี่ตามสเปก
+
+  async function loadList() {
+    try {
+      const res = await api("device-config?limit=200");
+      allConfigs = await res.json();
+      renderList();
+    } catch (e) { /* handled in api() */ }
+  }
+
+  function renderList() {
+    const body = $("list-body");
+    const query = $("search-box").value.trim().toUpperCase();
+    let items = allConfigs;
+    if (activeType !== "all") {
+      items = items.filter((c) => c.meter_id.charAt(0).toUpperCase() === activeType);
+    }
+    if (activePower !== "all") {
+      items = items.filter((c) => (c.power_mode === "always_on" ? "always_on" : "battery") === activePower);
+    }
+    if (query) {
+      items = items.filter((c) => c.meter_id.toUpperCase().includes(query) || (c.note || "").toUpperCase().includes(query));
+    }
+    body.innerHTML = "";
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.id = "list-empty";
+      empty.textContent = allConfigs.length
+        ? "ไม่พบมิเตอร์ที่ตรงกับเงื่อนไข"
+        : 'ยังไม่มีมิเตอร์ที่ตั้งค่าเองเลย — กด "+ ใหม่" เพื่อเริ่ม';
+      body.appendChild(empty);
+      return;
+    }
+    items.forEach((cfg) => {
+      const row = document.createElement("div");
+      row.className = "meter-row";
+      row.dataset.meterId = cfg.meter_id;
+      const dot = document.createElement("span");
+      dot.className = "meter-dot";
+      dot.style.background = dotColor(cfg.meter_id);
+      const label = document.createElement("span");
+      label.className = "mid-wrap";
+      const midEl = document.createElement("span");
+      midEl.className = "mid";
+      midEl.textContent = cfg.meter_id;
+      label.appendChild(midEl);
+      if (cfg.note) {
+        const noteEl = document.createElement("span");
+        noteEl.className = "mnote";
+        noteEl.textContent = cfg.note;
+        label.appendChild(noteEl);
+        row.title = cfg.note;
+      }
+      const pm = document.createElement("span");
+      pm.className = "pm";
+      pm.textContent = cfg.power_mode === "always_on" ? "เปิดตลอด" : cfg.power_mode === "battery" ? "แบต" : "";
+      row.append(dot, label, pm);
+      row.addEventListener("click", () => selectMeter(cfg.meter_id));
+      body.appendChild(row);
+    });
+    highlightActive();
+  }
+
+  document.querySelectorAll("#type-tabs .tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeType = btn.dataset.type;
+      document.querySelectorAll("#type-tabs .tab").forEach((b) => b.classList.toggle("selected", b === btn));
+      renderList();
+    });
+  });
+  document.querySelectorAll("#power-tabs .tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activePower = btn.dataset.power;
+      document.querySelectorAll("#power-tabs .tab").forEach((b) => b.classList.toggle("selected", b === btn));
+      renderList();
+    });
+  });
+  $("search-box").addEventListener("input", renderList);
+
+  function highlightActive() {
+    document.querySelectorAll(".meter-row").forEach((r) => {
+      r.classList.toggle("active", r.dataset.meterId === currentMeterId);
+    });
+  }
+
+  // ---------- เพิ่มมิเตอร์ใหม่ (เลือกประเภทเครื่องตอนสร้าง) ----------
+  let newPower = "battery";
+  function newmMsg(t) { $("newm-msg").textContent = t || ""; }
+  function closeNewm() { $("newm-overlay").classList.remove("open"); newmMsg(""); }
+  $("new-btn").addEventListener("click", () => {
+    $("newm-id").value = ""; $("newm-note").value = ""; newmMsg("");
+    $("newm-overlay").classList.add("open"); $("newm-id").focus();
+  });
+  document.querySelectorAll("#newm-power button").forEach((b) => b.addEventListener("click", () => {
+    newPower = b.dataset.power;
+    document.querySelectorAll("#newm-power button").forEach((x) => x.classList.toggle("selected", x === b));
+  }));
+  $("newm-cancel").addEventListener("click", closeNewm);
+  $("newm-overlay").addEventListener("click", (e) => { if (e.target === $("newm-overlay")) closeNewm(); });
+  $("newm-save").addEventListener("click", async () => {
+    const meterId = $("newm-id").value.trim().toUpperCase();
+    if (!/^(ELE|WAT|GAS)-\d{6}$/.test(meterId)) return newmMsg("รหัสต้องเป็นรูปแบบ ELE-000001, WAT-000001 หรือ GAS-000001");
+    const res = await api("device-config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ meter_id: meterId, power_mode: newPower, note: $("newm-note").value }),
+    });
+    if (res.status === 201) { closeNewm(); await loadList(); selectMeter(meterId); return; }
+    if (res.status === 409) {
+      newmMsg("มีมิเตอร์ " + meterId + " อยู่แล้ว — เปิดดูจากรายการแทน");
+      return;
+    }
+    newmMsg("เพิ่มมิเตอร์ไม่สำเร็จ (" + res.status + ")");
+  });
+
+  // ---------- detail ----------
+  // จอมือถือ (ดู media query ด้านบน): list-pane กับ detail-pane แสดงทีละ
+  // อันแทนที่จะเบียดกันเป็น 2 คอลัมน์แบบจอกว้าง — isMobileLayout() เช็กตรง
+  // กับ breakpoint เดียวกับ CSS (720px) เป๊ะ ๆ เพื่อไม่ให้ JS กับ CSS ขัดกัน
+  function isMobileLayout() {
+    return window.matchMedia("(max-width: 720px)").matches;
+  }
+
+  async function selectMeter(meterId) {
+    currentMeterId = meterId;
+    lastSig.real = null; lastSig.test = null;
+    highlightActive();
+    if (isMobileLayout()) $("config-view").classList.add("mobile-detail-open");
+    try {
+      const res = await api("device-config/" + encodeURIComponent(meterId));
+      const cfg = await res.json();
+      renderDetail(cfg);
+      loadRealResults(meterId);
+      loadTestResults(meterId);
+      loadApiKeyStatus(meterId);
+      loadDeviceToken(meterId);
+    } catch (e) { /* handled in api() */ }
+  }
+
+  // ---------- อัปเดตอัตโนมัติ ----------
+  // ทุก 15 วินาที: รายการมิเตอร์, จำนวน Push Issues, ผลลัพธ์จริง/ผลทดสอบของมิเตอร์ที่เลือก
+  // และสถานะ token — ไม่แตะฟอร์มตั้งค่า (ตารางเวลา, API Key) เพื่อไม่ให้ค่าที่กำลังแก้หาย
+  // ผลลัพธ์จะวาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยน (ไม่โหลดภาพย่อซ้ำทุกรอบ)
+  // หยุดเองเมื่อสลับไปแท็บอื่น และอัปเดตทันทีเมื่อกลับมา
+  const AUTO_REFRESH_MS = 15000;
+  let autoRefreshTimer = null;
+  let autoRefreshBusy = false;
+  const lastSig = { real: null, test: null };
+
+  function resultSignature(items) {
+    return JSON.stringify((items || []).map((r) => [r.id, r.ocr_reading, r.error_type, r.push_status]));
+  }
+
+  async function refreshResultsIfChanged(meterId) {
+    const pairs = [
+      ["real", "meters/ocr-meter?limit=10&meter_id=", loadRealResults],
+      ["test", "meters/ocr-meter-test?limit=10&meter_id=", loadTestResults],
+    ];
+    for (const [key, path, loader] of pairs) {
+      const res = await api(path + encodeURIComponent(meterId));
+      if (!res.ok) continue;
+      const sig = resultSignature(await res.json());
+      if (meterId !== currentMeterId) return;            // ผู้ใช้เปลี่ยนมิเตอร์ระหว่างรอ
+      if (lastSig[key] !== null && lastSig[key] !== sig) loader(meterId);
+      lastSig[key] = sig;
+    }
+  }
+
+  function anyOverlayOpen() {
+    return $("lightbox").classList.contains("open")
+      || $("pw-overlay").classList.contains("open")
+      || $("newm-overlay").classList.contains("open")
+      || $("push-issues-overlay").classList.contains("open");
+  }
+
+  async function autoRefreshTick() {
+    if (autoRefreshBusy || document.hidden || !token() || anyOverlayOpen()) return;
+    autoRefreshBusy = true;
+    try {
+      await loadList();
+      loadPushIssuesCount();
+      if (currentMeterId) {
+        await refreshResultsIfChanged(currentMeterId);
+        // ไม่รีเฟรช token ขณะที่ token ใหม่ยังแสดงให้คัดลอกอยู่
+        if (!$("dt-issued").classList.contains("show")) loadDeviceToken(currentMeterId);
+      }
+      $("auto-refresh-time").textContent = "อัปเดตล่าสุด " + new Date().toLocaleTimeString("th-TH");
+    } catch (e) { /* handled in api() */ }
+    finally { autoRefreshBusy = false; }
+  }
+
+  function startAutoRefresh() {
+    if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+    autoRefreshTimer = setInterval(autoRefreshTick, AUTO_REFRESH_MS);
+  }
+
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) autoRefreshTick(); });
+  startAutoRefresh();
+
+  // ---------- แสดงค่าที่อ่านได้ตามจำนวนหลักทศนิยมบนหน้าปัด ----------
+  // ไฟฟ้า 1 หลัก แก๊ส 3 หลัก น้ำ 3 หลัก (ตรงกับค่าตั้งค่า reading_decimals_* ฝั่งเซิร์ฟเวอร์)
+  // ใช้แค่ตอนแสดงผล — JavaScript ตัด ".0" ท้ายทิ้งเอง 5391.0 จึงเคยแสดงเป็น 5391
+  const READING_DECIMALS = { ELE: 1, GAS: 3, WAT: 3 };
+  function formatReading(meterId, value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const n = Number(value);
+    if (!Number.isFinite(n)) return String(value);
+    const prefix = String(meterId || "").split("-")[0].toUpperCase();
+    const d = READING_DECIMALS[prefix];
+    return d === undefined ? String(n) : n.toFixed(d);
+  }
+
+  // ---------- token ของอุปกรณ์รายเครื่อง ----------
+  function dtMsg(text, isErr) { const el = $("dt-msg"); el.textContent = text; el.className = isErr ? "err" : "ok"; }
+  function hideIssued() { $("dt-issued").classList.remove("show"); $("dt-token").value = ""; }
+  function fmtTime(t) { return t ? new Date(t).toLocaleString("th-TH") : "-"; }
+
+  async function loadDeviceToken(meterId) {
+    hideIssued(); dtMsg("");
+    $("f-dt-status").textContent = "กำลังโหลด...";
+    try {
+      const res = await api("device-config/" + encodeURIComponent(meterId) + "/device-token");
+      const st = await res.json();
+      if (!st.has_token) {
+        $("f-dt-status").textContent = "ยังไม่ได้ออก token — อุปกรณ์ใช้ key กลางอยู่";
+        $("dt-issue-btn").textContent = "ออก token";
+        $("dt-revoke-btn").style.display = "none";
+        return;
+      }
+      $("f-dt-status").textContent = st.token_prefix + "… · ออกเมื่อ " + fmtTime(st.rotated_at || st.created_at) +
+        " · ใช้ล่าสุด " + (st.last_used_at ? fmtTime(st.last_used_at) : "ยังไม่เคยใช้");
+      $("dt-issue-btn").textContent = "ออก token ใหม่";
+      $("dt-revoke-btn").style.display = "inline-block";
+    } catch (e) { /* handled in api() */ }
+  }
+
+  $("dt-issue-btn").addEventListener("click", async () => {
+    if (!currentMeterId) return;
+    const hasToken = $("dt-revoke-btn").style.display !== "none";
+    if (hasToken && !confirm("ออก token ใหม่ให้ " + currentMeterId + " ?\ntoken เดิมจะใช้ไม่ได้ทันที ต้องตั้งค่า token ใหม่ในอุปกรณ์")) return;
+    const res = await api("device-config/" + encodeURIComponent(currentMeterId) + "/device-token", { method: "POST" });
+    if (res.status === 201) {
+      const d = await res.json();
+      await loadDeviceToken(currentMeterId);
+      $("dt-token").value = d.token;
+      $("dt-issued").classList.add("show");
+      dtMsg("ออก token แล้ว", false);
+    } else if (res.status === 404) {
+      dtMsg("ต้องกดบันทึกตารางเวลาของมิเตอร์นี้ก่อน", true);
+    } else if (res.status === 403) {
+      dtMsg("ออก token ได้เฉพาะ super admin", true);
+    } else {
+      dtMsg("ออก token ไม่สำเร็จ (" + res.status + ")", true);
+    }
+  });
+
+  $("dt-copy-btn").addEventListener("click", async () => {
+    const v = $("dt-token").value;
+    try { await navigator.clipboard.writeText(v); dtMsg("คัดลอกแล้ว", false); }
+    catch (e) { $("dt-token").select(); document.execCommand("copy"); dtMsg("คัดลอกแล้ว", false); }
+  });
+
+  $("dt-revoke-btn").addEventListener("click", async () => {
+    if (!currentMeterId) return;
+    if (!confirm("เพิกถอน token ของ " + currentMeterId + " ?\nอุปกรณ์ที่ใช้ token นี้จะส่งข้อมูลไม่ได้ทันที")) return;
+    const res = await api("device-config/" + encodeURIComponent(currentMeterId) + "/device-token", { method: "DELETE" });
+    if (res.status === 204) { await loadDeviceToken(currentMeterId); dtMsg("เพิกถอนแล้ว", false); }
+    else dtMsg("เพิกถอนไม่สำเร็จ (" + res.status + ")", true);
+  });
+
+  $("mobile-back-btn").addEventListener("click", () => {
+    $("config-view").classList.remove("mobile-detail-open");
+  });
+
+  function renderDetail(cfg) {
+    $("detail-empty").style.display = "none";
+    $("detail-form").style.display = "block";
+    $("d-meter-id").textContent = cfg.meter_id;
+    $("f-note").value = cfg.note || "";
+    $("d-badge").textContent = cfg.is_default ? "ใช้ค่า default" : "ตั้งค่าเองแล้ว";
+    $("d-badge").className = "badge" + (cfg.is_default ? "" : " custom");
+    $("detail-sub").textContent = cfg.is_default
+      ? "มิเตอร์นี้ยังไม่เคยตั้งค่าเอง — ค่าด้านล่างเป็นค่า default ปรับแล้วกด บันทึก เพื่อสร้างค่าเฉพาะมิเตอร์นี้"
+      : "แก้ไขแล้วกด บันทึก เพื่ออัปเดต";
+
+    currentPowerMode = cfg.power_mode === "always_on" ? "always_on" : "battery";
+    const fw = cfg.fw_version ? " · เฟิร์มแวร์ " + cfg.fw_version : "";
+    $("d-powermode").innerHTML = cfg.power_mode === "always_on"
+      ? "ประเภทเครื่อง: <b>เปิดตลอด</b>" + (cfg.power_mode_seen_at ? fw : " (ตั้งตอนเพิ่มมิเตอร์ เครื่องยังไม่เคยส่งรูป)")
+      : cfg.power_mode === "battery"
+        ? "ประเภทเครื่อง: <b>แบตเตอรี่</b>" + (cfg.power_mode_seen_at ? fw : " (ตั้งตอนเพิ่มมิเตอร์ เครื่องยังไม่เคยส่งรูป)")
+        : "ประเภทเครื่อง: <b>ไม่ทราบ</b> (ยังไม่เคยส่งรูป ถือเป็นแบตเตอรี่)";
+    document.querySelectorAll(".aon-only").forEach((b) => { b.style.display = currentPowerMode === "always_on" ? "" : "none"; });
+    $("f-interval").value = String(cfg.interval_minutes || 15);
+    if (!$("f-interval").value) $("f-interval").value = "15";
+    renderTimes(cfg.times && cfg.times.length ? cfg.times : ["08:00"]);
+    setMode(currentPowerMode === "always_on" || cfg.schedule_mode < 2 ? cfg.schedule_mode : 0);
+    fillDate("d1", cfg.date1);
+    const hasSecond = cfg.date2.some((v) => v !== 0);
+    $("d2-enable").checked = hasSecond;
+    toggleDate2(hasSecond);
+    fillDate("d2", cfg.date2[0] ? cfg.date2 : [1, 0, 0, 0, 0]);
+
+    $("d-schedule").innerHTML = "";
+    $("d-schedule").append(...scheduleSummaryNodes(cfg));
+    $("f-photo-count").textContent = cfg.photo_count;
+    // ค่าที่ตั้งผ่าน API ได้เกิน 60 วินาที — เพิ่มตัวเลือกให้ถ้ายังไม่มี จะได้ไม่หายตอนบันทึก
+    if (![...$("f-photo-delay").options].some((o) => +o.value === cfg.photo_delay)) {
+      const opt = document.createElement("option"); opt.value = cfg.photo_delay; opt.textContent = String(cfg.photo_delay);
+      $("f-photo-delay").appendChild(opt);
+    }
+    $("f-photo-delay").value = cfg.photo_delay;
+    $("save-msg").textContent = "";
+  }
+
+  // <input type="date"> gives "YYYY-MM-DD" (or "" if unset) — a native
+  // calendar picker guarantees any date it produces is a real one (no
+  // Feb 30, no month 13), so there's nothing left to range-check here
+  // the way the old separate day/month/year selects needed.
+  // Month/Year are always 0 per the spec ("Month: ใส่ 0", "Year: ใส่ 0")
+  // — hardcoded here, no longer collected from the UI at all. Day,
+  // Hour, Minute are three separate <select> dropdowns (confirmed:
+  // Hour/Minute must stay separate, not merged into a single
+  // <input type="time"> — a brief earlier version tried that merge in
+  // the JS here without actually updating the HTML to match, which was
+  // a real bug — this fixes that mismatch).
+
+  // ---------- สรุปตารางเวลาที่ใช้อยู่ (จากค่าที่บันทึกแล้ว ไม่ใช่ค่าที่กำลังแก้) ----------
+  function hm(arr) { return String(arr[3]).padStart(2, "0") + ":" + String(arr[4]).padStart(2, "0"); }
+  function scheduleSummaryNodes(cfg) {
+    const mode = cfg.schedule_mode;
+    const second = cfg.date2 && cfg.date2.some((v) => v !== 0);
+    let text;
+    if (mode === 0) {
+      text = "ถ่ายทุกวัน เวลา " + hm(cfg.date1) + (second ? " และ " + hm(cfg.date2) : "");
+    } else if (mode === 1) {
+      const day = (a) => (a[0] ? "วันที่ " + a[0] : "วันที่ตามค่าเริ่มต้น");
+      text = "ถ่ายตามวันที่กำหนด: " + day(cfg.date1) + " เวลา " + hm(cfg.date1) +
+        (second ? " และ " + day(cfg.date2) + " เวลา " + hm(cfg.date2) : "");
+    } else if (mode === 2) {
+      text = "ถ่ายทุก " + (cfg.interval_minutes || "-") + " นาที";
+    } else if (mode === 3) {
+      text = "ถ่ายตามเวลา " + ((cfg.times && cfg.times.length) ? cfg.times.join(", ") : "-");
+    } else {
+      text = "โหมด " + mode;
+    }
+    text += " · " + cfg.photo_count + " ภาพต่อรอบ ห่าง " + cfg.photo_delay + " วินาที";
+    if (mode >= 2 && cfg.power_mode !== "always_on") text += " (เครื่องแบตเตอรี่ใช้โหมดนี้ไม่ได้)";
+    if (cfg.is_default) text += " (ค่า default)";
+    const label = document.createElement("b");
+    label.textContent = "ตารางเวลาที่ใช้อยู่: ";
+    return [label, document.createTextNode(text)];
+  }
+
+  function fillDate(prefix, arr) {
+    $(prefix + "-day").value = arr[0] || 1;
+    $(prefix + "-hour").value = arr[3];
+    $(prefix + "-minute").value = arr[4];
+  }
+  function readDate(prefix) {
+    return [
+      parseInt($(prefix + "-day").value, 10) || 0,
+      0,
+      0,
+      parseInt($(prefix + "-hour").value, 10) || 0,
+      parseInt($(prefix + "-minute").value, 10) || 0,
+    ];
+  }
+
+  // ---------- โหมด 2, 3 (เฉพาะเครื่องเปิดตลอด) ----------
+  let currentPowerMode = "battery";
+  const INTERVAL_CHOICES = [5, 10, 15, 30, 60, 120, 180, 360, 720];   // หาร 1440 ลงตัว
+  $("f-interval").innerHTML = INTERVAL_CHOICES.map((m) =>
+    `<option value="${m}">${m >= 60 ? (m / 60) + " ชั่วโมง (" + m + " นาที)" : m + " นาที"}</option>`).join("");
+
+  function renderTimes(list) {
+    const box = $("times-list");
+    box.innerHTML = "";
+    list.forEach((t) => {
+      const row = document.createElement("div");
+      row.className = "time-row";
+      row.innerHTML = `<input type="time" value="${t}" step="60"><button type="button" class="danger">ลบ</button>`;
+      row.querySelector("button").addEventListener("click", () => {
+        if ($("times-list").children.length > 1) { row.remove(); updateTimesAdd(); }
+      });
+      box.appendChild(row);
+    });
+    updateTimesAdd();
+  }
+  function readTimes() {
+    return [...$("times-list").querySelectorAll("input")].map((i) => i.value).filter((v) => /^\d{2}:\d{2}$/.test(v));
+  }
+  function updateTimesAdd() { $("times-add").disabled = $("times-list").children.length >= 8; }
+  $("times-add").addEventListener("click", () => {
+    const cur = readTimes();
+    if (cur.length < 8) renderTimes([...cur, "12:00"]);
+  });
+
+  // ระยะเวลาถ่ายทั้งชุดควรน้อยกว่ารอบถ่ายมาก
+  function checkIntervalWarn() {
+    const minutes = parseInt($("f-interval").value, 10);
+    const count = parseInt($("f-photo-count").textContent, 10) || 1;
+    const delay = parseInt($("f-photo-delay").value, 10) || 0;
+    const burst = delay * (count - 1);
+    $("interval-warn").textContent = burst >= minutes * 60 / 2
+      ? `ถ่ายครบ ${count} ภาพใช้เวลา ${burst} วินาที ใกล้เคียงกับรอบถ่ายเกินไป ควรลดระยะห่างระหว่างภาพ`
+      : "";
+  }
+  $("f-interval").addEventListener("change", checkIntervalWarn);
+  $("f-photo-delay").addEventListener("change", checkIntervalWarn);
+
+  function setMode(mode) {
+    scheduleMode = mode;
+    [0, 1, 2, 3].forEach((m) => $("mode-" + m).classList.toggle("selected", mode === m));
+    $("interval-fieldset").style.display = mode === 2 ? "block" : "none";
+    $("times-fieldset").style.display = mode === 3 ? "block" : "none";
+    $("date1-block").closest("fieldset").style.display = mode >= 2 ? "none" : "block";
+    if (mode >= 2) { $("second-round-fieldset").style.display = "none"; checkIntervalWarn(); return; }
+    // schedule_mode=0 (daily): only the Time matters for a "same time
+    // every day" schedule — the Day is meaningless, and so is a second
+    // daily round (a single time already fires every day; a "second
+    // round" concept only makes sense for Fix date). Hide the day field
+    // and the whole second-round section rather than let someone set
+    // values that get silently ignored.
+    const hide = mode === 0 ? "none" : "block";
+    $("d1-day-field").style.display = hide;
+    $("second-round-fieldset").style.display = hide;
+    // Collapse the grid to 1 full-width column (just Time) instead of
+    // leaving an empty column track where Day used to sit.
+    $("d1-row").classList.toggle("daily-mode", mode === 0);
+  }
+  $("mode-0").addEventListener("click", () => setMode(0));
+  $("mode-1").addEventListener("click", () => setMode(1));
+  $("mode-2").addEventListener("click", () => setMode(2));
+  $("mode-3").addEventListener("click", () => setMode(3));
+
+  function toggleDate2(on) {
+    $("date2-block").classList.toggle("disabled", !on);
+  }
+  $("d2-enable").addEventListener("change", (e) => toggleDate2(e.target.checked));
+
+  async function saveConfig() {
+    const photoCount = parseInt($("f-photo-count").textContent, 10);
+    const photoDelay = parseInt($("f-photo-delay").value, 10);
+    if (!(photoCount >= 1 && photoCount <= 10)) {
+      showSaveMsg("จำนวนภาพต้องอยู่ระหว่าง 1-10", true);
+      return;
+    }
+    if (!(photoDelay >= 0 && photoDelay <= 3600)) {
+      showSaveMsg("ระยะห่างต้องอยู่ระหว่าง 0-3600 วินาที", true);
+      return;
+    }
+    const date1 = readDate("d1");
+    // Day, Hour, Minute are all <select> dropdowns now — every one of
+    // them always has some value (never "empty" the way a text/date/time
+    // input could be), so there's nothing left to validate here.
+    // Daily mode: second round doesn't apply at all (see setMode) —
+    // force date2 to [0,0,0,0,0] regardless of the checkbox's leftover
+    // state from a previous Fix-date session, rather than trust a
+    // checkbox the user can no longer even see.
+    const d2Enabled = scheduleMode === 1 && $("d2-enable").checked;
+    const date2 = d2Enabled ? readDate("d2") : [0, 0, 0, 0, 0];
+    const body = {
+      schedule_mode: scheduleMode,
+      date1: date1,
+      date2: date2,
+      photo_count: photoCount,
+      photo_delay: photoDelay,
+    };
+    if (currentPowerMode === "always_on") {
+      // ส่งค่าของโหมด 2, 3 ไปด้วยเสมอ (เครื่องเก็บไว้ ใช้เฉพาะของโหมดที่เลือก)
+      body.interval_minutes = parseInt($("f-interval").value, 10);
+      const times = readTimes();
+      if (scheduleMode === 3 && times.length === 0) {
+        showSaveMsg("โหมดตามรายการเวลาต้องมีอย่างน้อย 1 เวลา", true);
+        return;
+      }
+      if (times.length) body.times = [...new Set(times)].sort();
+    }
+    try {
+      const res = await api("device-config/" + encodeURIComponent(currentMeterId), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showSaveMsg("บันทึกไม่สำเร็จ: " + (err.detail ? JSON.stringify(err.detail) : res.status), true);
+        return;
+      }
+      let cfg = await res.json();
+      const noteRes = await api("device-config/" + encodeURIComponent(currentMeterId) + "/note", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: $("f-note").value }),
+      });
+      if (!noteRes.ok) {
+        renderDetail(cfg);
+        showSaveMsg("บันทึกตารางเวลาแล้ว แต่บันทึกของมิเตอร์ไม่สำเร็จ (" + noteRes.status + ")", true);
+        loadList();
+        return;
+      }
+      cfg = await noteRes.json();
+      renderDetail(cfg);
+      showSaveMsg("บันทึกแล้ว", false);
+      loadList();
+    } catch (e) { /* handled in api() */ }
+  }
+  $("save-btn").addEventListener("click", saveConfig);
+
+  function showSaveMsg(text, isErr) {
+    const el = $("save-msg");
+    el.textContent = text;
+    el.className = isErr ? "err" : "ok";
+  }
+
+  $("reset-btn").addEventListener("click", async () => {
+    if (!currentMeterId) return;
+    if (!confirm('รีเซ็ต "' + currentMeterId + '" กลับเป็นค่า default? การตั้งค่าที่บันทึกไว้จะหายไป')) return;
+    try {
+      await api("device-config/" + encodeURIComponent(currentMeterId), { method: "DELETE" });
+      await selectMeter(currentMeterId);
+      loadList();
+    } catch (e) { /* handled in api() */ }
+  });
+
+
+  // ---------- ลบข้อมูล (ทำได้ทั้ง admin และ super admin; บันทึกใน deletion_log) ----------
+  function deleteReadingButton(entry, isTest) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "danger tr-del";
+    b.textContent = "ลบ";
+    b.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const mid = entry.meter_id || currentMeterId;
+      const val = entry.ocr_reading == null ? "-" : formatReading(mid, entry.ocr_reading);
+      let msg = "ลบค่า " + val + " (" + entry.capture_date + " " + entry.capture_time + ") ของ " + mid + "?";
+      if (!isTest && entry.push_status === "pending") {
+        msg += "\n\nค่านี้ส่งไป CFO Platform แล้ว การลบที่นี่จะไม่ลบค่าที่ CFO";
+      }
+      if (!confirm(msg)) return;
+      try {
+        const res = await api("meters/" + encodeURIComponent(mid) + "/readings/" + entry.id + (isTest ? "?test=true" : ""), { method: "DELETE" });
+        if (!res.ok) { alert("ลบไม่สำเร็จ (" + res.status + ")"); return; }
+        if (isTest) { lastSig.test = null; loadTestResults(currentMeterId); }
+        else { lastSig.real = null; loadRealResults(currentMeterId); }
+      } catch (e) { /* handled in api() */ }
+    });
+    return b;
+  }
+
+  $("clear-readings-btn").addEventListener("click", async () => {
+    if (!currentMeterId) return;
+    if (!confirm('ล้างค่าที่อ่านได้ทั้งหมดของ "' + currentMeterId + '" (ทั้งผลลัพธ์จริงและผลทดสอบ)?\n\nค่าที่ส่งไป CFO Platform แล้วจะยังอยู่ที่ CFO และไฟล์ภาพยังเก็บไว้')) return;
+    try {
+      const res = await api("meters/" + encodeURIComponent(currentMeterId) + "/readings", { method: "DELETE" });
+      if (!res.ok) { alert("ล้างค่าไม่สำเร็จ (" + res.status + ")"); return; }
+      const r = await res.json();
+      alert("ลบผลลัพธ์จริง " + r.deleted_real + " รายการ และผลทดสอบ " + r.deleted_test + " รายการ");
+      lastSig.real = null; lastSig.test = null;
+      loadRealResults(currentMeterId); loadTestResults(currentMeterId);
+    } catch (e) { /* handled in api() */ }
+  });
+
+  $("delete-meter-btn").addEventListener("click", async () => {
+    if (!currentMeterId) return;
+    const typed = prompt('ลบมิเตอร์ "' + currentMeterId + '" ทั้งหมด: การตั้งค่า, API Key, token ของอุปกรณ์, ค่าที่อ่านได้ และประวัติ\n' +
+      'อุปกรณ์ที่ใช้ token ของมิเตอร์นี้จะส่งภาพไม่ได้อีก ค่าที่ส่งไป CFO แล้วยังอยู่ที่ CFO\n\nพิมพ์รหัสมิเตอร์เพื่อยืนยัน:');
+    if (typed === null) return;
+    if (typed.trim().toUpperCase() !== currentMeterId) { alert("รหัสมิเตอร์ไม่ตรง ยกเลิกการลบ"); return; }
+    try {
+      const res = await api("meters/" + encodeURIComponent(currentMeterId), { method: "DELETE" });
+      if (!res.ok) { alert("ลบไม่สำเร็จ (" + res.status + ")"); return; }
+      currentMeterId = null;
+      $("detail-form").style.display = "none";
+      $("detail-empty").style.display = "block";
+      loadList();
+    } catch (e) { /* handled in api() */ }
+  });
+
+  const DLOG_ACTION = {
+    delete_reading: "ลบผลลัพธ์จริง 1 รายการ",
+    delete_reading_test: "ลบผลทดสอบ 1 รายการ",
+    clear_readings: "ล้างค่าที่อ่านได้ทั้งหมด",
+    delete_meter: "ลบมิเตอร์",
+  };
+  function dlogDetailText(r) {
+    const d = r.detail || {};
+    if (r.action === "delete_reading" || r.action === "delete_reading_test") {
+      const parts = ["ค่า " + (d.ocr_reading == null ? "-" : d.ocr_reading)];
+      if (d.ocr_reading_raw) parts.push("ค่าดิบ " + d.ocr_reading_raw);
+      parts.push("ถ่ายเมื่อ " + d.capture_date + " " + String(d.capture_time || "").slice(0, 5));
+      if (d.push_status) parts.push("สถานะส่ง CFO: " + pushStatusLabel(d.push_status));
+      return parts.join(" · ");
+    }
+    if (r.action === "clear_readings") {
+      return "ผลลัพธ์จริง " + (d.ocr_meter || 0) + " รายการ · ผลทดสอบ " + (d.ocr_meter_test || 0) + " รายการ";
+    }
+    if (r.action === "delete_meter") {
+      return "ผลลัพธ์จริง " + (d.ocr_meter || 0) + " · ผลทดสอบ " + (d.ocr_meter_test || 0) +
+        " · ภาพ " + (d.images || 0) + " · งาน OCR " + (d.ocr_jobs || 0) +
+        " · บันทึกอัปโหลด " + (d.esp32_upload_log || 0) + " · API Key " + (d.external_api_keys || 0) +
+        " · token " + (d.device_tokens || 0);
+    }
+    return JSON.stringify(d);
+  }
+  async function openDeletionLog() {
+    $("dlog-overlay").classList.add("open");
+    $("dlog-body").innerHTML = "";
+    $("dlog-msg").textContent = "กำลังโหลด...";
+    try {
+      const res = await api("deletion-log?limit=100");
+      if (!res.ok) { $("dlog-msg").textContent = "โหลดไม่สำเร็จ (" + res.status + ")"; return; }
+      const rows = await res.json();
+      $("dlog-msg").textContent = rows.length ? "" : "ยังไม่มีการลบ";
+      rows.forEach((r) => {
+        const tr = document.createElement("tr");
+        const cells = [
+          new Date(r.deleted_at).toLocaleString("th-TH"),
+          r.actor_username,
+          DLOG_ACTION[r.action] || r.action,
+          r.meter_id,
+          dlogDetailText(r),
+        ];
+        cells.forEach((c, i) => {
+          const td = document.createElement("td");
+          if (i === 4) td.className = "detail";
+          td.textContent = c;
+          tr.appendChild(td);
+        });
+        $("dlog-body").appendChild(tr);
+      });
+    } catch (e) { $("dlog-msg").textContent = "โหลดไม่สำเร็จ"; }
+  }
+  $("dlog-btn").addEventListener("click", openDeletionLog);
+  $("dlog-close").addEventListener("click", () => $("dlog-overlay").classList.remove("open"));
+
+  // ---------- CFO Platform API key (ข้อ 18) ----------
+  async function loadApiKeyStatus(meterId) {
+    $("f-api-key-status").textContent = "กำลังโหลด...";
+    $("api-key-msg").textContent = "";
+    try {
+      const res = await api("device-config/" + encodeURIComponent(meterId) + "/external-api-key");
+      const st = await res.json();
+      if (!st.has_key) {
+        $("f-api-key-status").textContent = "ยังไม่ได้ตั้งค่า";
+        return;
+      }
+      const activePart = st.is_active ? "ใช้งานอยู่" : "ปิดใช้งานอยู่";
+      const whenPart = st.rotated_at ? new Date(st.rotated_at).toLocaleString("th-TH") : "-";
+      let authPart = "";
+      if (st.auth_failed_at) {
+        // auth_failed_info — JSON string จาก backend (JSONB ไม่ auto-parse), parse เอง
+        let statusPart = "401/403";
+        try {
+          const info = JSON.parse(st.auth_failed_info || "{}");
+          if (info.status) statusPart = String(info.status);
+        } catch (e) { /* ไม่ใช่ JSON ที่คาดไว้ — ใช้ค่า default */ }
+        authPart = " · ⚠ หยุดส่งอยู่: CFO Platform ตอบ " + statusPart +
+          " เมื่อ " + new Date(st.auth_failed_at).toLocaleString("th-TH") +
+          " — ใส่ key ใหม่ หรือกดตรวจอุปกรณ์เพื่อส่งต่อ";
+      }
+      $("f-api-key-status").textContent = activePart + " · เปลี่ยนล่าสุด " + whenPart + authPart;
+    } catch (e) { /* handled in api() */ }
+  }
+
+  async function saveApiKey() {
+    const key = $("f-api-key-input").value.trim();
+    if (!key) {
+      showApiKeyMsg("กรอก API key ก่อนกดบันทึก", true);
+      return;
+    }
+    if (!currentMeterId) return;
+    try {
+      const res = await api("device-config/" + encodeURIComponent(currentMeterId) + "/external-api-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ api_key: key }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showApiKeyMsg("บันทึกไม่สำเร็จ: " + (err.detail ? JSON.stringify(err.detail) : res.status), true);
+        return;
+      }
+      $("f-api-key-input").value = ""; // เคลียร์ช่องทันที — ไม่ปล่อยให้ plaintext ค้างอยู่บนหน้าจอ
+      showApiKeyMsg("บันทึกแล้ว", false);
+      loadApiKeyStatus(currentMeterId);
+    } catch (e) { /* handled in api() */ }
+  }
+  $("api-key-save-btn").addEventListener("click", saveApiKey);
+
+  function showApiKeyMsg(text, isErr) {
+    const el = $("api-key-msg");
+    el.textContent = text;
+    el.className = isErr ? "err" : "ok";
+  }
+
+  // ---------- dropdown options ----------
+  // Dropdowns instead of free-typed numbers so an out-of-range value
+  // (e.g. minute=70) can never be entered in the first place — every
+  // option offered is already valid, nothing to validate on submit.
+  function fillSelect(id, start, end) {
+    const el = $(id);
+    el.innerHTML = "";
+    for (let i = start; i <= end; i++) {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = String(i).padStart(2, "0");
+      el.appendChild(opt);
+    }
+  }
+  function initSelects() {
+    fillSelect("d1-day", 1, 28);
+    fillSelect("d1-hour", 0, 23);
+    fillSelect("d1-minute", 0, 59);
+    fillSelect("d2-day", 1, 28);
+    fillSelect("d2-hour", 0, 23);
+    fillSelect("d2-minute", 0, 59);
+    fillSelect("f-photo-delay", 0, 60);   // สเปกรับ 0-3600 วินาที — หน้าเว็บให้เลือก 0-60
+  }
+  initSelects();
+
+  // ---------- test results (ocr_meter_test) — scoped to the currently
+  // selected meter, loaded automatically by selectMeter() below, not a
+  // separate page/tab anymore (confirmed request) ----------
+  const ERROR_TYPE_LABEL = {
+    0: { text: "อ่านสำเร็จ", cls: "ok" },
+    1: { text: "อ่านเลขไม่ได้", cls: "err" },
+    2: { text: "หาตัวเลข/มิเตอร์ไม่เจอ", cls: "err" },
+    3: { text: "ค่าผิดปกติ", cls: "warn" },
+  };
+
+  // Authenticated <img> loading — a plain <img src="..."> can't send the
+  // Authorization header this endpoint requires, so fetch() the bytes
+  // with the header attached (same as every other call here) and hand
+  // the <img> a local object URL instead. Object URLs are never
+  // revoked here — this is a small admin tool, not a long-running SPA
+  // with a real memory-pressure concern, and revoking one out from
+  // under an <img> that's still on screen would just break the image.
+  // Wires up the click-to-enlarge lightbox on success — only once
+  // there's a real image loaded; the empty-state placeholder isn't
+  // clickable (nothing to enlarge).
+  async function loadThumb(imgEl, anchorImagePath) {
+    // anchor_image_path can genuinely be null — the LEFT JOIN behind
+    // GET /admin/meters/ocr-meter-test (app/routers/meters.py) misses
+    // when the anchor image row can't be matched (e.g. it was deleted).
+    // The row itself still comes back rather than disappearing from the
+    // list, just without a picture — same "ไม่มีภาพ" placeholder as an
+    // outright failed fetch below.
+    if (!anchorImagePath) {
+      imgEl.outerHTML = '<div class="tr-thumb tr-thumb-empty">ไม่มีภาพ</div>';
+      return;
+    }
+    const filename = anchorImagePath.split("/").pop();
+    try {
+      const res = await api("images-by-filename/" + encodeURIComponent(filename) + "/file");
+      if (!res.ok) throw new Error("not found");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      imgEl.src = url;
+      imgEl.addEventListener("click", () => openLightbox(url));
+    } catch (e) {
+      imgEl.outerHTML = '<div class="tr-thumb tr-thumb-empty">ไม่มีภาพ</div>';
+    }
+  }
+
+  function openLightbox(url) {
+    $("lightbox-img").src = url;
+    $("lightbox").classList.add("open");
+  }
+  $("lightbox").addEventListener("click", () => {
+    $("lightbox").classList.remove("open");
+  });
+
+  async function loadTestResults(meterId) {
+    $("tr-list").innerHTML = "";
+    $("tr-empty").textContent = "กำลังโหลด...";
+    $("tr-empty").style.display = "block";
+    try {
+      const res = await api("meters/ocr-meter-test?limit=10&meter_id=" + encodeURIComponent(meterId));
+      const items = await res.json();
+      if (meterId === currentMeterId) lastSig.test = resultSignature(items);
+      if (!items.length) {
+        $("tr-empty").textContent = "ยังไม่มีผลทดสอบสำหรับมิเตอร์นี้";
+        return;
+      }
+      $("tr-empty").style.display = "none";
+      items.forEach((entry) => renderTestResultCard(entry));
+    } catch (e) {
+      $("tr-empty").textContent = "โหลดไม่สำเร็จ";
+    }
+  }
+
+  function renderTestResultCard(entry) {
+    const card = document.createElement("div");
+    card.className = "tr-card";
+
+    const thumbWrap = document.createElement("div");
+    thumbWrap.className = "tr-thumb-wrap";
+
+    const thumb = document.createElement("img");
+    thumb.className = "tr-thumb";
+    thumbWrap.appendChild(thumb);
+    loadThumb(thumb, entry.anchor_image_path);
+
+    // net_mode/carrier/wakeup_reason — confirmed request: shown right
+    // under the anchor image itself, not as a separate table/section.
+    // Skips any field that's null (e.g. older results, or firmware
+    // that doesn't send these query params) rather than showing
+    // "null · null · null".
+    const logParts = [entry.net_mode, entry.carrier, entry.wakeup_reason].filter(Boolean);
+    if (logParts.length) {
+      const logLine = document.createElement("div");
+      logLine.className = "tr-thumb-log";
+      logLine.textContent = logParts.join(" · ");
+      thumbWrap.appendChild(logLine);
+    }
+
+    card.appendChild(thumbWrap);
+
+    const meta = document.createElement("div");
+    meta.className = "tr-meta";
+
+    const when = document.createElement("div");
+    when.className = "tr-group";
+    when.textContent = entry.capture_date + " " + entry.capture_time;
+    meta.appendChild(when);
+
+    const reading = document.createElement("div");
+    reading.className = "tr-reading";
+    reading.textContent = formatReading(entry.meter_id || currentMeterId, entry.ocr_reading);
+    meta.appendChild(reading);
+
+    const label = ERROR_TYPE_LABEL[entry.error_type] || { text: "ไม่ทราบ", cls: "err" };
+    const badge = document.createElement("span");
+    badge.className = "tr-badge " + label.cls;
+    badge.textContent = label.text;
+    meta.appendChild(badge);
+
+    // ยังไม่เคยแสดงค่า confidence ในหน้านี้เลยมาก่อน (แค่เก็บไว้ในฐานข้อมูล/
+    // API) — เพิ่มบรรทัดนี้ไว้ใต้ badge สถานะ ใช้ร่วมกับผลลัพธ์จริงด้านล่างด้วย
+    meta.appendChild(confidenceLine(entry.confidence));
+    meta.appendChild(deleteReadingButton(entry, true));
+
+    card.appendChild(meta);
+    $("tr-list").appendChild(card);
+  }
+
+  // entry.confidence มาจาก Worker โดยตรง (0-100) เป็นค่า optional — แถวที่
+  // อ่านไม่ได้เลยอาจไม่มีค่านี้ส่งมา ไม่ใช่สัญญาณว่าโค้ดฝั่งนี้พัง
+  function confidenceLine(confidence) {
+    const el = document.createElement("div");
+    el.className = "tr-confidence";
+    el.textContent = confidence !== null && confidence !== undefined
+      ? "ความมั่นใจ " + confidence + "%"
+      : "ความมั่นใจ —";
+    return el;
+  }
+
+  // ---------- real results (ocr_meter) — ข้อมูลจริงตามตารางเวลาปกติของ
+  // มิเตอร์ที่เลือกอยู่ แยกจาก "ผลทดสอบล่าสุด" (ocr_meter_test) ด้านล่าง
+  // เพื่อให้เช็กระหว่างพัฒนา/ทดสอบระบบได้ง่ายขึ้น โดยไม่ต้องเปิด psql เอง
+  // ทุกครั้ง — เดิมหน้านี้ไม่เคยมีช่องทางดูข้อมูลจริงเลย มีแต่ Push Issues
+  // ซึ่งโชว์เฉพาะแถวที่มีปัญหา (failed/blocked_auth/meterMatched=false)
+  // เท่านั้น ไม่ใช่รายการทั้งหมด ----------
+  async function loadRealResults(meterId) {
+    $("rr-list").innerHTML = "";
+    $("rr-empty").textContent = "กำลังโหลด...";
+    $("rr-empty").style.display = "block";
+    try {
+      const res = await api("meters/ocr-meter?limit=10&meter_id=" + encodeURIComponent(meterId));
+      const items = await res.json();
+      if (meterId === currentMeterId) lastSig.real = resultSignature(items);
+      if (!items.length) {
+        $("rr-empty").textContent = "ยังไม่มีผลลัพธ์จริงสำหรับมิเตอร์นี้";
+        return;
+      }
+      $("rr-empty").style.display = "none";
+      items.forEach((entry) => renderRealResultCard(entry));
+    } catch (e) {
+      $("rr-empty").textContent = "โหลดไม่สำเร็จ";
+    }
+  }
+
+  function renderRealResultCard(entry) {
+    const card = document.createElement("div");
+    card.className = "tr-card";
+
+    const thumbWrap = document.createElement("div");
+    thumbWrap.className = "tr-thumb-wrap";
+
+    const thumb = document.createElement("img");
+    thumb.className = "tr-thumb";
+    thumbWrap.appendChild(thumb);
+    // entry.image คือ full path ของภาพอยู่แล้ว (ทุกแถว ไม่ใช่แค่ตอน error) —
+    // loadThumb() ใช้ร่วมกับผลทดสอบได้เลยเพราะรับแค่ path แล้วตัดเอาเฉพาะ
+    // ชื่อไฟล์ไปเรียก images-by-filename เหมือนกัน
+    loadThumb(thumb, entry.image);
+    card.appendChild(thumbWrap);
+
+    const meta = document.createElement("div");
+    meta.className = "tr-meta";
+
+    const when = document.createElement("div");
+    when.className = "tr-group";
+    when.textContent = entry.capture_date + " " + entry.capture_time;
+    meta.appendChild(when);
+
+    const reading = document.createElement("div");
+    reading.className = "tr-reading";
+    reading.textContent = formatReading(entry.meter_id || currentMeterId, entry.ocr_reading);
+    meta.appendChild(reading);
+
+    const label = ERROR_TYPE_LABEL[entry.error_type] || { text: "ไม่ทราบ", cls: "err" };
+    const badge = document.createElement("span");
+    badge.className = "tr-badge " + label.cls;
+    badge.textContent = label.text;
+    meta.appendChild(badge);
+
+    meta.appendChild(confidenceLine(entry.confidence));
+
+    // สถานะการส่งไป CFO Platform — ข้อมูลนี้ไม่มีใน ocr_meter_test เลย
+    // (ไม่เคยถูกส่งออก) จึงมีแค่ในการ์ดผลลัพธ์จริงเท่านั้น
+    const pushLine = document.createElement("div");
+    pushLine.className = "tr-confidence";
+    pushLine.textContent = pushStatusLabel(entry.push_status);
+    meta.appendChild(pushLine);
+
+    meta.appendChild(deleteReadingButton(entry, false));
+    card.appendChild(meta);
+    $("rr-list").appendChild(card);
+  }
+
+  // ---------- boot ----------
+  if (token()) {
+    showApp();
+  } else {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>
